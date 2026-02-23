@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mario Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+        }
+
+        .game-container {
+            text-align: center;
+        }
+
+        h1 {
+            color: white;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #gameCanvas {
+            border: 5px solid #333;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%);
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+        }
+
+        .controls {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 20px;
+            margin-top: 20px;
+            border-radius: 10px;
+            max-width: 800px;
+        }
+
+        .controls h3 {
+            margin-bottom: 10px;
+        }
+
+        .controls p {
+            margin: 8px 0;
+            font-size: 14px;
+        }
+
+        .key {
+            background: #667eea;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-weight: bold;
+            display: inline-block;
+            margin: 0 5px;
+        }
+
+        .score-board {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 10px;
+            max-width: 800px;
+            font-size: 18px;
+        }
+
+        .game-over-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .game-over-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-over-content h2 {
+            color: #ff4444;
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+
+        .game-over-content p {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .game-over-buttons {
+            margin-top: 30px;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            margin: 10px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background: #764ba2;
+        }
+
+        button.reset {
+            background: #4CAF50;
+        }
+
+        button.reset:hover {
+            background: #45a049;
+        }
+
+        .footer {
+            color: white;
+            margin-top: 20px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🍄 Mario Game 🍄</h1>
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div class="score-board">
+            <div>Score: <span id="score">0</span></div>
+            <div>High Score: <span id="highScore">0</span></div>
+            <div id="levelInfo">Level 1</div>
+        </div>
+
+        <div class="controls">
+            <h3>How to Play:</h3>
+            <p>
+                <span class="key">← →</span> or <span class="key">A</span> <span class="key">D</span> - Move Left/Right
+            </p>
+            <p>
+                <span class="key">SPACE</span> - Jump
+            </p>
+            <p>Jump on enemies to defeat them. Don't fall off the screen!</p>
+        </div>
+
+        <div class="footer">
+            <p>Use keyboard arrow keys or A/D to move, SPACE to jump</p>
+        </div>
+    </div>
+
+    <div class="game-over-screen" id="gameOverScreen">
+        <div class="game-over-content">
+            <h2>GAME OVER</h2>
+            <p>Final Score: <span id="finalScore">0</span></p>
+            <p>High Score: <span id="finalHighScore">0</span></p>
+            <div class="game-over-buttons">
+                <button class="reset" onclick="location.reload()">Play Again</button>
+                <button onclick="window.close()">Close Game</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Canvas setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game constants
+        const GRAVITY = 0.6;
+        const JUMP_STRENGTH = -15;
+        const PLAYER_SPEED = 7;
+        const ENEMY_SPEED = 3;
+
+        // Game state
+        let gameRunning = true;
+        let score = 0;
+        let highScore = localStorage.getItem('marioHighScore') || 0;
+        let level = 1;
+
+        // Player object
+        const player = {
+            x: 100,
+            y: canvas.height - 150,
+            width: 40,
+            height: 60,
+            velocityY: 0,
+            velocityX: 0,
+            isJumping: false,
+            isOnGround: false,
+
+            draw() {
+                // Body
+                ctx.fillStyle = '#FF0000';
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                // Head
+                ctx.fillStyle = '#FFDBAC';
+                ctx.fillRect(this.x + 5, this.y - 15, this.width - 10, 15);
+
+                // Eyes
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(this.x + 12, this.y - 8, 4, 4);
+                ctx.fillRect(this.x + 24, this.y - 8, 4, 4);
+
+                // Mouth
+                ctx.strokeStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(this.x + 20, this.y - 4, 3, 0, Math.PI);
+                ctx.stroke();
+            },
+
+            update(platforms, enemies) {
+                // Apply gravity
+                this.velocityY += GRAVITY;
+
+                // Update position
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+
+                // Check platform collisions
+                this.isOnGround = false;
+                for (let platform of platforms) {
+                    if (this.isColliding(platform)) {
+                        if (this.velocityY > 0) {
+                            this.y = platform.y - this.height;
+                            this.velocityY = 0;
+                            this.isOnGround = true;
+                            this.isJumping = false;
+                        } else if (this.velocityY < 0) {
+                            this.y = platform.y + platform.height;
+                            this.velocityY = 0;
+                        }
+                    }
+                }
+
+                // Check enemy collisions
+                for (let enemy of enemies) {
+                    if (this.isColliding(enemy)) {
+                        if (this.velocityY > 0 && this.y < enemy.y + enemy.height / 2) {
+                            enemies.splice(enemies.indexOf(enemy), 1);
+                            this.velocityY = JUMP_STRENGTH;
+                            score += 100;
+                        } else {
+                            return false;
+                        }
+                    }
+                }
+
+                // Boundary checks
+                if (this.x < 0) this.x = 0;
+                if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+                if (this.y > canvas.height) return false;
+
+                return true;
+            },
+
+            isColliding(obj) {
+                return this.x < obj.x + obj.width &&
+                       this.x + this.width > obj.x &&
+                       this.y < obj.y + obj.height &&
+                       this.y + this.height > obj.y;
+            }
+        };
+
+        // Platform class
+        class Platform {
+            constructor(x, y, width, height) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+            }
+
+            draw() {
+                // Platform
+                ctx.fillStyle = '#228B22';
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                // Border
+                ctx.strokeStyle = '#1a6b1a';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+
+                // Pattern
+                ctx.fillStyle = '#FFD700';
+                for (let i = 0; i < this.width; i += 20) {
+                    ctx.fillRect(this.x + i, this.y, 10, 5);
+                }
+            }
+        }
+
+        // Enemy class
+        class Enemy {
+            constructor(x, y, direction = 1) {
+                this.x = x;
+                this.y = y;
+                this.width = 35;
+                this.height = 35;
+                this.direction = direction;
+                this.minX = x - 100;
+                this.maxX = x + 100;
+            }
+
+            update() {
+                this.x += ENEMY_SPEED * this.direction;
+
+                if (this.x < this.minX || this.x > this.maxX) {
+                    this.direction *= -1;
+                }
+            }
+
+            draw() {
+                // Body
+                ctx.fillStyle = '#FF6400';
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+
+                // Eyes
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(this.x + 8, this.y + 8, 5, 5);
+                ctx.fillRect(this.x + 22, this.y + 8, 5, 5);
+
+                // Mouth
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x + 10, this.y + 20);
+                ctx.lineTo(this.x + 25, this.y + 20);
+                ctx.stroke();
+            }
+        }
+
+        // Initialize game
+        let platforms = [];
+        let enemies = [];
+
+        function initializeLevel() {
+            platforms = [
+                new Platform(0, canvas.height - 50, canvas.width, 50), // Ground
+                new Platform(150, 450, 200, 20),
+                new Platform(500, 400, 200, 20),
+                new Platform(100, 300, 150, 20),
+                new Platform(550, 300, 150, 20),
+                new Platform(300, 200, 200, 20),
+            ];
+
+            enemies = [
+                new Enemy(250, 410, 1),
+                new Enemy(600, 360, -1),
+                new Enemy(400, 160, 1),
+            ];
+
+            player.x = 100;
+            player.y = canvas.height - 150;
+            player.velocityY = 0;
+            player.velocityX = 0;
+            player.isJumping = false;
+            player.isOnGround = false;
+        }
+
+        // Input handling
+        const keys = {};
+
+        document.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+
+            if (e.key === ' ') {
+                e.preventDefault();
+                if (player.isOnGround) {
+                    player.velocityY = JUMP_STRENGTH;
+                    player.isJumping = true;
+                    player.isOnGround = false;
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        // Game loop
+        function gameLoop() {
+            // Clear canvas
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (gameRunning) {
+                // Handle input
+                player.velocityX = 0;
+                if (keys['arrowleft'] || keys['a']) {
+                    player.velocityX = -PLAYER_SPEED;
+                }
+                if (keys['arrowright'] || keys['d']) {
+                    player.velocityX = PLAYER_SPEED;
+                }
+
+                // Update
+                if (!player.update(platforms, enemies)) {
+                    gameRunning = false;
+                    showGameOver();
+                }
+
+                // Update score based on height
+                const heightScore = Math.max(0, Math.floor((canvas.height - player.y) / 10));
+                score = Math.max(score, heightScore);
+
+                // Update enemies
+                for (let enemy of enemies) {
+                    enemy.update();
+                }
+            }
+
+            // Draw
+            for (let platform of platforms) {
+                platform.draw();
+            }
+            for (let enemy of enemies) {
+                enemy.draw();
+            }
+            player.draw();
+
+            // Update UI
+            document.getElementById('score').textContent = score;
+            document.getElementById('highScore').textContent = highScore;
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function showGameOver() {
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('marioHighScore', highScore);
+            }
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalHighScore').textContent = highScore;
+            document.getElementById('gameOverScreen').style.display = 'flex';
+        }
+
+        // Start game
+        initializeLevel();
+        document.getElementById('highScore').textContent = highScore;
+        gameLoop();
+    </script>
+</body>
+</html>
